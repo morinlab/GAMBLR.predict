@@ -1,6 +1,6 @@
 Package: GAMBLR.predict
 Title: ML functionality for classification of B-cell lymphomas
-Version: 1.2
+Version: 1.3
 Authors@R:
     c(person(
         given = "Kostiantyn",
