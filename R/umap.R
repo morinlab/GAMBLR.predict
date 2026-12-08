@@ -1,10 +1,8 @@
 
-#' Assemble genetic features for UMAP input
+#' Deprecated wrapper for `GAMBLR.utils::assemble_genetic_features`
 #'
-#' This function assembles a matrix of genetic features for each sample,
-#' including mutation status, aSHM counts, and structural variant status
-#' for BCL2, BCL6, and MYC. It supports both genome and capture
-#' sequencing (data) types.
+#' `assemble_genetic_features()` is deprecated in `GAMBLR.predict`.
+#' Use [GAMBLR.utils::assemble_genetic_features()] directly.
 #'
 #' @param these_samples_metadata Data frame with sample metadata,
 #' must include seq_type and sample_id.
@@ -50,6 +48,7 @@
 #' @param verbose Defaults to FALSE
 #'
 #' @return Matrix of assembled features for each sample.
+#' @seealso [GAMBLR.utils::assemble_genetic_features()]
 #'
 #'
 #' @examples
@@ -89,173 +88,32 @@ assemble_genetic_features <- function(these_samples_metadata,
                 include_GAMBL_sv= TRUE,
                 review_hotspots = TRUE,
                 verbose = FALSE){
-
-  if(!"maf_data" %in% class(maf_with_synon)){
-    warning(paste("maf_with_synon should be a maf_data object, but is not.",
-                "Proceeding anyway with genome_build = ", genome_build))
-  }else{
-    genome_build = attr(maf_with_synon,"genome_build")
-  }
-  if(include_ashm){
-    stopifnot( genome_build == "grch37",
-      "other genome builds are not yet supported for aSHM")
-    #TODO: consider shifting this function to GAMBLR.results
-    #TODO: ensure this supports both genome builds correctly.
-    # This is currently hard-coded
-    some_regions = GAMBLR.utils::create_bed_data(
-                  GAMBLR.data::grch37_ashm_regions,
-                  fix_names = "concat",
-                  concat_cols = c("gene","region"),
-                  sep="-")
-    #make the aSHM count matrix and combine if necessary
-    if ("genome" %in% these_samples_metadata$seq_type){
-      ashm_matrix_genome <- get_ashm_count_matrix(
-      regions_bed = some_regions,
-      this_seq_type = "genome",
-      these_samples_metadata = these_samples_metadata
-      )
-
-      colnames(ashm_matrix_genome) = gsub("-.+","",colnames(ashm_matrix_genome))
-    }
-
-      if ("capture" %in% these_samples_metadata$seq_type){
-      ashm_matrix_cap <- get_ashm_count_matrix(
-      regions_bed = some_regions,
-      this_seq_type = "capture",
-      these_samples_metadata = these_samples_metadata
-      )
-      colnames(ashm_matrix_cap) = gsub("-.+","",colnames(ashm_matrix_cap))
-      }
-      if ("genome"  %in% these_samples_metadata$seq_type &&
-        "capture" %in% these_samples_metadata$seq_type){
-        ashm_matrix = bind_rows(ashm_matrix_genome, ashm_matrix_cap)
-      }else if("genome" %in% these_samples_metadata$seq_type){
-        ashm_matrix = ashm_matrix_genome
-      }else if("capture" %in% these_samples_metadata$seq_type){
-        ashm_matrix = ashm_matrix_cap
-
-      }else{
-        stop("no eligible seq_type provided in these_samples_metadata")
-      }
-    }
-
-  include_hotspots = ifelse(!missing(hotspot_genes), TRUE, FALSE)
-
-  status_with_silent = get_coding_ssm_status(
-    these_samples_metadata = these_samples_metadata,
-    # drop all coding variants from this one
-    maf_data = maf_with_synon,
-    include_hotspots = include_hotspots,
-    genes_of_interest = hotspot_genes,
-    include_silent_genes = synon_genes[synon_genes %in% genes],
-    gene_symbols = genes
-  )
-  status_with_silent = status_with_silent %>% column_to_rownames("sample_id")
-
-  status_without_silent = get_coding_ssm_status(
-    these_samples_metadata = these_samples_metadata,
-    maf_data = maf_with_synon,
-    include_hotspots = include_hotspots,
-    genes_of_interest = hotspot_genes,
-    include_silent = FALSE,
-    gene_symbols = genes
+  .Deprecated(
+    new = "GAMBLR.utils::assemble_genetic_features",
+    package = "GAMBLR.predict",
+    msg = paste(
+      "GAMBLR.predict::assemble_genetic_features() is deprecated.",
+      "Use GAMBLR.utils::assemble_genetic_features() instead."
+    )
   )
 
-  status_without_silent = status_without_silent %>%
-    column_to_rownames("sample_id")
-
-  if (any(! colnames(status_with_silent) %in% colnames(status_without_silent))){
-    print(colnames(status_with_silent)[!colnames(status_with_silent) %in% colnames(status_without_silent)])
-    missing = setdiff(colnames(status_with_silent), colnames(status_without_silent))
-    for(m in missing){
-      status_without_silent[[m]] = 0
-    }
-  }
-  # Instead of just relying on the MAF(s) supplied by the user
-  if (include_ashm){
-    ashm_matrix = select(ashm_matrix, any_of(colnames(status_with_silent))) %>% select(any_of(synon_genes))
-    ashm_matrix[ashm_matrix>1]= 1
-
-    if(verbose){
-      print(head(colSums(ashm_matrix)))
-      print(head(ashm_matrix[,c(1:10)]))
-    }
-    #fill in gaps from aSHM (other non-coding variants in the genes)
-
-    missing = status_with_silent[rownames(ashm_matrix),
-                 colnames(ashm_matrix)]==0 &
-    ashm_matrix[rownames(ashm_matrix),
-        colnames(ashm_matrix)] > 0
-
-
-    fill = missing
-    fill[]=0
-    fill[missing] = synon_value
-    status_with_silent[rownames(fill),
-           colnames(fill)] = fill
-
-  }
-
-  #ensure all columns in status_with_silent are present in status_without_silent
-  if (any(! colnames(status_without_silent) %in% colnames(status_with_silent))){
-    print(colnames(status_without_silent)[!colnames(status_without_silent) %in% colnames(status_with_silent)])
-    stop("some columns are missing from the status_with_silent matrix")
-  }
-
-  # ensure column order is identical in the two matrices
-
-  status_with_silent = status_with_silent[,colnames(status_without_silent)]
-
-  status_combined = status_with_silent + status_without_silent
-  if(coding_value == 1){
-    status_combined[status_combined > 1] = 1
-  }
-  sv_samples = list()
-  if(!is.null(sv_from_metadata)){
-    for(oncogene in names(sv_from_metadata)){
-      metadata_column = sv_from_metadata[[oncogene]]
-      #assume POS/NEG encoding. Warn if not consistent with this
-      col_vals = unique(these_samples_metadata[[metadata_column]])
-      if(!"POS" %in% col_vals){
-        stop(paste("column",metadata_column, "doesn't have any POS values",
-            "SV encoding is expected to be POS/NEG"))
-      }
-      sv_samples[[oncogene]] = these_samples_metadata[which(these_samples_metadata[[metadata_column]]=="POS"),] %>% pull(sample_id)
-
-    }
-  }
-  #print(sv_samples)
-  for(oncogene in names(sv_from_metadata)){
-    message(paste("SVs in",oncogene,"from metadata:",length(sv_samples[[oncogene]])))
-  }
-
-  # include SV from provided annotated SV data frame
-  if(!missing(annotated_sv) & include_GAMBL_sv){
-    annotated_sv = filter(annotated_sv,tumour_sample_id %in% these_samples_metadata$sample_id)
-    for(oncogene in names(sv_from_metadata)){
-      print(paste("oncogene:",oncogene))
-      sv_id = filter(annotated_sv,!is.na(partner),gene==oncogene) %>% pull(tumour_sample_id)
-      if(oncogene %in% names(sv_samples)){
-         sv_samples[[oncogene]] = union( sv_samples[[oncogene]],sv_id)
-      }
-    }
-    for(oncogene in names(sv_from_metadata)){
-      message(paste("SVs in",oncogene,"after adding annotated SVs:",length(sv_samples[[oncogene]])))
-    }
-  }
-  for(oncogene in names(sv_samples)){
-    onco_column = paste0(oncogene,"_SV")
-    status_combined[[onco_column]] = 0
-    status_combined[sv_samples[[oncogene]],onco_column] = sv_value
-  }
-  #fill in any genes with zero mutations as 0
-  for(g in genes){
-    if(!g %in% colnames(status_combined)){
-      status_combined[[g]] = 0
-    }
-  }
-  return(status_combined)
-
+  GAMBLR.utils::assemble_genetic_features(
+    these_samples_metadata = these_samples_metadata,
+    sv_from_metadata = sv_from_metadata,
+    genes = genes,
+    synon_genes = synon_genes,
+    maf_with_synon = maf_with_synon,
+    hotspot_genes = hotspot_genes,
+    genome_build = genome_build,
+    sv_value = sv_value,
+    synon_value = synon_value,
+    coding_value = coding_value,
+    include_ashm = include_ashm,
+    annotated_sv = annotated_sv,
+    include_GAMBL_sv = include_GAMBL_sv,
+    review_hotspots = review_hotspots,
+    verbose = verbose
+  )
 }
 
 
@@ -351,12 +209,12 @@ make_and_annotate_umap = function(df,
     if(any(sapply(df, is.factor))){
       numeric_cols = names(df)[!sapply(df, is.factor)]
       df <- df[, colSums(is.na(df[,numeric_cols])) == 0]
-        rs = rowSums(df[,numeric_cols],na.rm=TRUE)
+        rs = rowSums(abs(df[,numeric_cols,drop=FALSE]),na.rm=TRUE)
         dropped_rows = df[rs==0,]
         df = df[rs>0,]
     } else{
       df <- df[, colSums(is.na(df)) == 0]
-        rs = rowSums(df,na.rm=TRUE)
+        rs = rowSums(abs(df),na.rm=TRUE)
         dropped_rows = df[rs==0,]
         df = df[rs>0,]
     }
@@ -371,7 +229,7 @@ make_and_annotate_umap = function(df,
     if (is.list(core_features)){
       message("list of core features detected.",
         "Will group features from each class.")
-      df = df %>%
+      df = as.data.frame(df) %>%
         rownames_to_column("sample_id") %>%
         rowwise(sample_id)
       for(group in names(core_features)){
@@ -437,11 +295,14 @@ make_and_annotate_umap = function(df,
     }
 
     keep_rows = rownames(df)[rownames(df) %in% metadata[[join_column]]]
+    not_keep_rows = rownames(df)[!rownames(df) %in% metadata[[join_column]]]
     df= df[keep_rows,]
     no_feat_metadata = filter(metadata,!!sym(join_column) %in% no_feat_samples)
     metadata= filter(metadata,!!sym(join_column) %in% rownames(df))
 
     message(paste("kept",nrow(metadata),"rows of the data that have features and match the metadata provided"))
+    message(paste("dropped",nrow(no_feat_metadata),"rows of the data that have nofeatures"))
+    message(paste("also dropped",length(not_keep_rows),"rows of the data that have features but no matching metadata"))
   }
 
   if(missing(umap_out)){
@@ -1358,8 +1219,11 @@ DLBCLone_KNN <- function(features_df,
 #' evaluated and held out from training rather than using all samples.
 #' NOTE: this parameter will probably become deprecated!
 #' @param umap_out The output of a previous run of make_and_annotate_umap.
-#' If provided, the function will use this model to project the data
-#' instead of re-running UMAP.
+#' Optional: without it, the UMAP is fitted here (make_and_annotate_umap with
+#' its defaults). Either way, the training samples are scored on their
+#' projection through the fitted model, the same projection
+#' [DLBCLone_activate] and [DLBCLone_predict] use, so the training-time calls
+#' match the model's later predictions for the same samples.
 #' @param min_k Starting k for knn (Default: 3)
 #' @param max_k Ending k for knn (Default: 33)
 #' @param optimize_for_other Set to TRUE to optimize the threshold for
@@ -1377,11 +1241,40 @@ DLBCLone_KNN <- function(features_df,
 #' (average sensitivity across all classes), "accuracy"
 #' (actual accuracy across all samples) or "balanced_accuracy" (the mean of the
 #' balanced accuracy values across all classes). Default: "balanced_accuracy"
+#' @param evidence_min Evidence gate ([DLBCLone_evidence_gate]): the minimum
+#' weighted evidence for a sample's class call (`DLBCLone_wo`) to be kept in
+#' `DLBCLone_wog`; a single number or a named vector per class (with an
+#' optional "default"). Default 2: two supporting features or one
+#' class-specific one. NULL skips the gate. The gate is applied after the
+#' optimisation and doesn't change `DLBCLone_wo` or the chosen parameters.
+#' @param class_evidence Optional evidence weights for the gate (a data frame
+#' with `class`, `feature` and `weight`, as [DLBCLone_class_evidence] returns).
+#' Default NULL: derived from `combined_mutation_status_df` and the training
+#' labels with [DLBCLone_class_evidence].
+#' @param evidence_args Optional list of further arguments to
+#' [DLBCLone_class_evidence] (e.g. `list(strong_ppv = 0.8)`).
+#' @param purity_selection How the purity threshold behind `DLBCLone_wo` is
+#' chosen at each k (see [optimize_purity]): "bootstrap" (default) or
+#' "plateau", stable choices on the flat part of the accuracy curve, or "max"
+#' (the single best threshold, as before this option existed).
+#' @param purity_tolerance,purity_boot Settings for "plateau" and
+#' "bootstrap" (see [optimize_purity]).
+#' @param umap_projection Optional projection of the training samples onto
+#' `umap_out` (the output of [make_and_annotate_umap] with `umap_out`, as
+#' this function would compute it). Default NULL: computed here. Lets callers
+#' that run the optimisation several times on one model (e.g.
+#' [DLBCLone_recommend_k]) project once.
 #'
 #' @returns List of data frames with the results of the parameter optimization
 #' including the best model, the associated knn parameters and the annotated
 #' UMAP output as a data frame. The list also includes the predictions for the
-#' "Other" class if it was included in the training and testing.
+#' "Other" class if it was included in the training and testing. With the
+#' evidence gate, `predictions` also has `DLBCLone_wog` (the gated call),
+#' `DLBCLone_evidence` and `DLBCLone_evidence_min`, and the list holds
+#' `class_evidence` and `evidence_min` for [DLBCLone_predict].
+#' `best_params` also reports `k_DLBCLone_w` and `purity_DLBCLone_w`, the k and
+#' purity threshold behind `DLBCLone_wo` (its `k` and `threshold` columns are
+#' those of `DLBCLone_i`).
 #'
 #' @import caret
 #'
@@ -1421,9 +1314,27 @@ DLBCLone_optimize_params = function(combined_mutation_status_df,
                            maximize = "balanced_accuracy", #or "harmonic_mean" or "accuracy"
                            cap_classification_rate = 1,
                            exclude_other_for_accuracy = FALSE,
-                           weights_opt = c(TRUE)
+                           weights_opt = c(TRUE),
+                           evidence_min = 2,
+                           class_evidence = NULL,
+                           evidence_args = list(),
+                           purity_selection = "bootstrap",
+                           purity_tolerance = 0.005,
+                           purity_boot = 200,
+                           umap_projection = NULL
                            ) {
   store_params = list()
+  # Without a fitted UMAP, fit one here. The training samples are then scored on their projection through the fitted
+  # model (below), the same deterministic projection DLBCLone_activate() and DLBCLone_predict() use, never on the
+  # fit's own embedding, so training-time calls match the model's later predictions.
+  if(missing(umap_out) || is.null(umap_out)){
+    message("no umap_out given: fitting the UMAP")
+    umap_out = make_and_annotate_umap(df = combined_mutation_status_df,
+                                      metadata = metadata_df,
+                                      truth_column = truth_column,
+                                      seed = seed,
+                                      ret_model = TRUE)
+  }
   if ("core_features" %in% names(umap_out)) {
     store_params$core_feature_multiplier = umap_out$core_feature_multiplier
     store_params$core_features = umap_out$core_features
@@ -1477,23 +1388,11 @@ DLBCLone_optimize_params = function(combined_mutation_status_df,
   ignore_self = TRUE
 
   for(na_option in na_opt){
-    if(missing(umap_out)){
-      outs = make_and_annotate_umap(df=combined_mutation_status_df,
-                              min_dist = 0,
-                              n_neighbors = 55,
-                              n_epochs = 1500,
-                              seed=seed,
-                              metadata=metadata_df,
-                              ret_model=T,
-                              metric="cosine",
-                              join_column="sample_id",
-                              na_vals = na_option)
-
+    if(!is.null(umap_projection)){
+      # projection of the training samples supplied by the caller (e.g. reused across k)
+      outs = umap_projection
     }else{
-      #project onto existing model instead of re-running UMAP
-      if(!missing(combined_mutation_status_df)){
-        message("ignoring mutation status data frame and using features from umap_out instead")
-      }
+      #project the training samples onto the fitted model (never the fit's own embedding; see above)
       outs = make_and_annotate_umap(df=umap_out$features,
                               umap_out = umap_out,
                               min_dist = 0,
@@ -1562,7 +1461,10 @@ DLBCLone_optimize_params = function(combined_mutation_status_df,
               optimize_by = maximize,
               cap_classification_rate = cap_classification_rate,
               k = k,
-              optimize_for_other = optimize_for_other
+              optimize_for_other = optimize_for_other,
+              purity_selection = purity_selection,
+              purity_tolerance = purity_tolerance,
+              purity_boot = purity_boot
              )
 
             if(verbose){
@@ -1815,6 +1717,18 @@ DLBCLone_optimize_params = function(combined_mutation_status_df,
   xx_d = bind_cols(outs$df,pred)
 
   xx_d = left_join(xx_d, select(best_pred_w, sample_id, any_of(c("Local_Otherness")), score_ratio, ends_with("score"), DLBCLone_w, DLBCLone_wo), by="sample_id")
+  # evidence gate: keep a class call only with enough weighted evidence for the class
+  if(!is.null(evidence_min)){
+    if(is.null(class_evidence)){
+      class_evidence = do.call(DLBCLone_class_evidence,
+                               c(list(features = combined_mutation_status_df, labels = metadata_df,
+                                      classes = setdiff(truth_classes, other_class),
+                                      truth_column = truth_column, other_class = other_class),
+                                 evidence_args))
+    }
+    xx_d = DLBCLone_evidence_gate(xx_d, combined_mutation_status_df, class_evidence,
+                                  min_evidence = evidence_min, other_class = other_class)
+  }
   acc_check_w = report_accuracy(xx_d,pred = "DLBCLone_w",truth=truth_column)
   acc_check_wo = report_accuracy(xx_d,pred = "DLBCLone_wo",truth=truth_column)
   message(paste("DLBCLone_w accuracy:",
@@ -1824,6 +1738,9 @@ DLBCLone_optimize_params = function(combined_mutation_status_df,
   "DLBCLone_w Concordance:", round(acc_check_w$no_other,3),
   "DLBCLone_wo Concordance:", round(acc_check_wo$no_other,3)))
 
+  # the k and purity threshold behind DLBCLone_wo (best_params' own k and threshold are DLBCLone_i's)
+  best_params$k_DLBCLone_w = best_k_w
+  best_params$purity_DLBCLone_w = best_w_purity
   to_ret = list(params=results,
                 best_params = best_params,
                 model=umap_out$model,
@@ -1860,6 +1777,11 @@ DLBCLone_optimize_params = function(combined_mutation_status_df,
   to_ret$truth_classes = truth_classes
   to_ret$optimize_for_other = optimize_for_other
   to_ret$truth_column = truth_column
+  if(!is.null(evidence_min)){
+    to_ret$class_evidence = class_evidence
+    to_ret$evidence_min = evidence_min
+  }
+  to_ret$purity_selection = purity_selection
   to_ret$type = "DLBCLone_optimize_params"
   to_ret$other_class = other_class
   return(to_ret)
@@ -2411,6 +2333,16 @@ weighted_knn_predict_with_conf <- function(train_coords,
 #'   classification. Defaults to \code{FALSE}.
 #' @param seed Integer seed passed to embedding/projection steps for
 #'   reproducibility. Defaults to \code{12345}.
+#' @param evidence_min Evidence gate (\code{\link{DLBCLone_evidence_gate}}):
+#'   the minimum weighted evidence for a class call (\code{DLBCLone_wo}) to be
+#'   kept in \code{DLBCLone_wog}. Default \code{NULL}: the model's own
+#'   (\code{optimized_model$evidence_min}); \code{NA} skips the gate. Models
+#'   trained without the gate (no \code{$class_evidence}) are never gated.
+#' @param test_projection Optional projection of \code{mutation_status} onto
+#'   the model's UMAP (the output of \code{make_and_annotate_umap} with
+#'   \code{umap_out}, \code{ret_model = FALSE}). Default \code{NULL}: computed
+#'   here. Lets callers that predict the same samples with several models
+#'   sharing one UMAP project once.
 #'
 #' @details
 #' \strong{Feature alignment.} Columns in \code{mutation_status} must match the
@@ -2472,6 +2404,9 @@ weighted_knn_predict_with_conf <- function(train_coords,
 #'   \item \code{metadata}: the model's training metadata (\code{optimized_model$df}).
 #'   \item \code{type}: string identifier \code{"DLBCLone_predict"}.
 #'   \item \code{unprocessed_votes}: predictions before post-processing.
+#'   \item With the evidence gate, \code{prediction} also has
+#'         \code{DLBCLone_wog}, \code{DLBCLone_evidence} and
+#'         \code{DLBCLone_evidence_min}.
 #'   \item (optional) \code{core_features}, \code{core_feature_multiplier},
 #'         \code{mutation_status}: included when core-feature weighting was applied.
 #' }
@@ -2532,7 +2467,9 @@ DLBCLone_predict <- function(
   check_frequencies = FALSE,
   dry_run = FALSE,
   seed = 12345,
-  verbose=FALSE
+  verbose=FALSE,
+  evidence_min = NULL,
+  test_projection = NULL
 ){
 
   stopifnot(!is.null(optimized_model))
@@ -2687,7 +2624,7 @@ DLBCLone_predict <- function(
   }else{
     projection_train = list(df = optimized_model$projection_train)
   }
-  projection_test <- make_and_annotate_umap(
+  projection_test <- if(!is.null(test_projection)) test_projection else make_and_annotate_umap(
     df          = test_df,
     umap_out    = umap_model,         # <- use supplied model/settings
     ret_model   = FALSE,              # <- don't retrain; just (re)project
@@ -2760,6 +2697,14 @@ DLBCLone_predict <- function(
           by_score, other_class
         )
       )
+  }
+  # evidence gate, with the model's evidence weights (computed on the unweighted test features)
+  if(is.null(evidence_min)) evidence_min = optimized_model$evidence_min
+  if(!is.null(optimized_model$class_evidence) && !is.null(evidence_min) && !all(is.na(evidence_min)) &&
+     "DLBCLone_wo" %in% colnames(predictions_test_df)){
+    predictions_test_df <- DLBCLone_evidence_gate(predictions_test_df, mutation_status,
+                                                  optimized_model$class_evidence,
+                                                  min_evidence = evidence_min, other_class = other_class)
   }
 
 
