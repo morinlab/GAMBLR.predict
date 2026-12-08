@@ -131,7 +131,7 @@ test_that("run_dlbclass classifies a GSM (needs DLBclass-tool and a Python with 
   if(identical(python, "")) python = "python3"
   python_ok = suppressWarnings(system2(path.expand(python), c("-c", shQuote("import pandas, torch")),
                                        stdout = FALSE, stderr = FALSE)) == 0
-  skip_if_not(python_ok, paste(python, "can't import pandas and torch (set DLBCLASS_PYTHON)"))
+  skip_if_not(python_ok, paste(python, "can't import pandas and torch (create envs/dlbclass.yaml and set DLBCLASS_PYTHON)"))
   g = suppressWarnings(dlbclass_gsm(gsm_maf(), gsm_meta(), seg_data = gsm_seg()))
   calls = run_dlbclass(g)
   expect_equal(calls$sample_id, paste0("s", 1:4))

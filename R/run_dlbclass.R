@@ -5,18 +5,20 @@
 #' from [dlbclass_gsm]. DLBclass-tool is not part of GAMBLR: install it
 #' separately (see Details) and point `tool` and `python` at it.
 #'
-#' @details Setup, once:
+#' @details Setup, once: clone DLBclass-tool and create the Python
+#' environment from GAMBLR.predict's recipe (`envs/dlbclass.yaml` in the
+#' package source; Python 3.10 with pandas, numpy, PyTorch and matplotlib):
 #' \preformatted{
 #' git clone https://github.com/getzlab/DLBclass-tool.git
-#' python3 -m venv DLBclass-tool/venv
-#' DLBclass-tool/venv/bin/pip install -r DLBclass-tool/requirements.txt
+#' conda env create -f GAMBLR.predict/envs/dlbclass.yaml
 #' }
-#' then give `tool` and `python` (e.g. "DLBclass-tool/venv/bin/python") to
-#' each call, or set them for the session with
-#' `options(GAMBLR.predict.dlbclass_tool = ..., GAMBLR.predict.dlbclass_python
-#' = ...)` or the environment variables `DLBCLASS_TOOL` and `DLBCLASS_PYTHON`.
-#' DLBclass-tool pins pandas 1.3.5 and torch 1.10; pandas 2.3 and torch 2.13
-#' give the same calls.
+#' then give `tool` and `python` (the env's python, e.g.
+#' "~/miniconda3/envs/dlbclass/bin/python") to each call, or set them for the
+#' session with `options(GAMBLR.predict.dlbclass_tool = ...,
+#' GAMBLR.predict.dlbclass_python = ...)` or the environment variables
+#' `DLBCLASS_TOOL` and `DLBCLASS_PYTHON`. DLBclass-tool's own requirements.txt
+#' pins pandas 1.3.5 and torch 1.10 (and doesn't install as written); the
+#' recipe's pandas 2.3 and torch 2.13 give the same calls.
 #'
 #' The GSMs are classified by the bundled script `run_dlbclass.py`, which calls
 #' DLBclass-tool's own functions (its feature reduction and classification),
@@ -57,7 +59,7 @@
 #' @examples
 #' \dontrun{
 #' options(GAMBLR.predict.dlbclass_tool = "~/git/DLBclass-tool",
-#'         GAMBLR.predict.dlbclass_python = "~/git/DLBclass-tool/venv/bin/python")
+#'         GAMBLR.predict.dlbclass_python = "~/miniconda3/envs/dlbclass/bin/python")
 #' gsm = dlbclass_gsm(maf, meta, seg_data = segs)
 #' calls = run_dlbclass(gsm)
 #' table(calls$DLBClass)
