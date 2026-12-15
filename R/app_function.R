@@ -214,9 +214,6 @@ DLBCLone_shiny <- function(...){
         )
     ) %>%
         column_to_rownames("sample_id")
-    default_umap <- list(
-        df = default_umap_df
-    )
     k_low <- 10
     k_high <- 10
     default_mode <- "Lenient"
@@ -408,7 +405,7 @@ DLBCLone_shiny <- function(...){
                     ),
                     tabPanel(
                         "UMAP (Lymphgen)",
-                        plotOutput(
+                        plotlyOutput(
                             "DLBCLone_KNN_plot_truth",
                             height = "800px",
                             width= "700px"
@@ -416,7 +413,7 @@ DLBCLone_shiny <- function(...){
                     ),
                     tabPanel(
                         "UMAP (DLBCLone)",
-                        plotOutput(
+                        plotlyOutput(
                             "DLBCLone_KNN_plot_prediction",
                             height = "800px",
                             width= "700px"
@@ -457,10 +454,70 @@ DLBCLone_shiny <- function(...){
     )
 
     server <- function(input, output, session) {
+
+        # Show the disclaimer modal when the app starts
+        showModal(
+            modalDialog(
+                title = "Disclaimer",
+                easyClose = FALSE,
+                footer = NULL,
+                size = "m",
+                tagList(
+                    div(
+                        style = "max-height: 300px; overflow-y: auto; padding-right: 10px;",
+                        p("By using this application, you acknowledge and agree to the following terms:"),
+                        tags$ul(
+                            tags$li("This software is for research purposes only."),
+                            tags$li("No warranty is provided."),
+                            tags$li("You are responsible for ensuring compliance with relevant laws and regulations."),
+                            tags$li("The developers reserve the right to modify or discontinue the service without notice."),
+                            tags$li("Use of this tool implies acceptance of all the above terms and conditions.")
+                        )
+                    ),
+                    br(),
+                    actionButton("agree_btn", "I Agree", class = "btn-primary")
+                )
+            )
+        )
+
+        # Close the modal when user clicks I Agree
+        observeEvent(input$agree_btn, {
+            removeModal()
+        })
+
+
         `%||%` <- function(x, y) if (is.null(x)) y else x
         dlbclone_result <- reactiveVal(isolate(default_knn))
         dlbclone_pred_result <- reactiveVal()
-        umap_result <- reactiveVal(isolate(default_umap))
+        default_umap <- list(
+            df = default_umap_df
+        )
+        umap_base <- reactive({
+            isolate({
+                res <- dlbclone_result()
+
+                res$df <- res$df %>%
+                    column_to_rownames("sample_id") %>%
+                    select(all_of(colnames(default_umap$df)))
+
+                if (!is.null(res$df)) {
+                    print("Nothing loaded")
+                    res
+                } else {
+                    print("something loaded")
+                    default_umap
+                }
+            })
+        })
+        umap_override <- reactiveVal(NULL)
+        umap_result <- reactive({
+            override <- umap_override()
+            if (!is.null(override)) {
+                override
+            } else {
+                umap_base()
+            }
+        })
         run_log <- reactiveVal()
         prediction_store <- reactiveVal(list())
         sample_log <- reactiveVal()
@@ -1038,7 +1095,7 @@ DLBCLone_shiny <- function(...){
             )
 
 
-            umap_result(updated_result)
+            umap_override(updated_result)
         })
         output$run_log_table <- renderDT({
             datatable(run_log(), escape = FALSE, options = list(pageLength = 10))
@@ -1071,35 +1128,70 @@ DLBCLone_shiny <- function(...){
             # }
             nearest_neighbor_heatmap(sid, DLBCLone_KNN_out, truth_column = current_truth_column())
         })
-        output$DLBCLone_KNN_plot_truth <- renderPlot({
+        output$DLBCLone_KNN_plot_truth <- renderPlotly({
             result <- dlbclone_result()
             if (is.null(result)) {
             result <- default_knn
             }
             validate(need(!is.null(result), "Waiting for model output..."))
-            make_umap_scatterplot(
-                    result$predictions,
-                    colour_by = current_truth_column(),
-                    base_size = 16
-                ) +
+
+            p <- ggplot(
+                result$predictions,
+                aes(
+                    x=V1, y=V2,
+                    colour = !!sym(current_truth_column()),
+                    fill = !!sym(current_truth_column()),
+                    text = paste0(
+                        "sample id: ", sample_id, "\n",
+                        "lymphgen: ", lymphgen, "\n",
+                        "predicted cluster: ", PredictedCluster, "\n",
+                        "confidence: ", Confidence, "\n"
+                    )
+                )) +
+                geom_point(alpha=0.75, size=3) +
+                scale_colour_manual(values=get_gambl_colours()) +
+                scale_fill_manual(values=get_gambl_colours()) +
+                theme_Morons(base_size = 16) +
+                guides(colour = guide_legend(nrow = 1)) +
                 theme(
-                    panel.background = element_rect(fill='white', colour='white')
+                    axis.title.x = element_blank(),
+                    axis.title.y = element_blank()
                 )
+
+
+            ggplotly(p)
         })
-        output$DLBCLone_KNN_plot_prediction <- renderPlot({
+        output$DLBCLone_KNN_plot_prediction <- renderPlotly({
             result <- dlbclone_result()
             # if(is.null(result)){
             #  result = default_knn
             # }
             validate(need(!is.null(result), "Waiting for model output..."))
-            make_umap_scatterplot(
-                    result$predictions,
-                    colour_by = "DLBCLone_wo",
-                    base_size = 16
-                ) +
+            p <- ggplot(
+                result$predictions,
+                aes(
+                    x=V1, y=V2,
+                    colour = DLBCLone_wo,
+                    fill = DLBCLone_wo,
+                    text = paste0(
+                        "sample id: ", sample_id, "\n",
+                        "lymphgen: ", lymphgen, "\n",
+                        "predicted cluster: ", PredictedCluster, "\n",
+                        "confidence: ", Confidence, "\n"
+                    )
+                )) +
+                geom_point(alpha=0.75, size=3) +
+                scale_colour_manual(values=get_gambl_colours()) +
+                scale_fill_manual(values=get_gambl_colours()) +
+                theme_Morons(base_size = 16) +
+                guides(colour = guide_legend(nrow = 1)) +
                 theme(
-                    panel.background = element_rect(fill='white', colour='white')
+                    axis.title.x = element_blank(),
+                    axis.title.y = element_blank()
                 )
+
+
+            ggplotly(p)
         })
 
         output$predictions <- renderDT({
