@@ -20,7 +20,14 @@ DLBCLone_optimize_params(
   maximize = "balanced_accuracy",
   cap_classification_rate = 1,
   exclude_other_for_accuracy = FALSE,
-  weights_opt = c(TRUE)
+  weights_opt = c(TRUE),
+  evidence_min = 2,
+  class_evidence = NULL,
+  evidence_args = list(),
+  purity_selection = "bootstrap",
+  purity_tolerance = 0.005,
+  purity_boot = 200,
+  umap_projection = NULL
 )
 }
 \arguments{
@@ -31,8 +38,11 @@ one column per mutation}
 three required columns: sample_id, dataset and lymphgen}
 
 \item{umap_out}{The output of a previous run of make_and_annotate_umap.
-If provided, the function will use this model to project the data
-instead of re-running UMAP.}
+Optional: without it, the UMAP is fitted here (make_and_annotate_umap with
+its defaults). Either way, the training samples are scored on their
+projection through the fitted model, the same projection
+\link{DLBCLone_activate} and \link{DLBCLone_predict} use, so the training-time calls
+match the model's later predictions for the same samples.}
 
 \item{truth_classes}{Vector of classes to use for training and testing.
 Default: c("EZB","MCD","ST2","N1","BN2","Other")}
@@ -62,12 +72,47 @@ NOTE: this parameter will probably become deprecated!}
 (average sensitivity across all classes), "accuracy"
 (actual accuracy across all samples) or "balanced_accuracy" (the mean of the
 balanced accuracy values across all classes). Default: "balanced_accuracy"}
+
+\item{evidence_min}{Evidence gate (\link{DLBCLone_evidence_gate}): the minimum
+weighted evidence for a sample's class call (\code{DLBCLone_wo}) to be kept in
+\code{DLBCLone_wog}; a single number or a named vector per class (with an
+optional "default"). Default 2: two supporting features or one
+class-specific one. NULL skips the gate. The gate is applied after the
+optimisation and doesn't change \code{DLBCLone_wo} or the chosen parameters.}
+
+\item{class_evidence}{Optional evidence weights for the gate (a data frame
+with \code{class}, \code{feature} and \code{weight}, as \link{DLBCLone_class_evidence} returns).
+Default NULL: derived from \code{combined_mutation_status_df} and the training
+labels with \link{DLBCLone_class_evidence}.}
+
+\item{evidence_args}{Optional list of further arguments to
+\link{DLBCLone_class_evidence} (e.g. \code{list(strong_ppv = 0.8)}).}
+
+\item{purity_selection}{How the purity threshold behind \code{DLBCLone_wo} is
+chosen at each k (see \link{optimize_purity}): "bootstrap" (default) or
+"plateau", stable choices on the flat part of the accuracy curve, or "max"
+(the single best threshold, as before this option existed).}
+
+\item{purity_tolerance, purity_boot}{Settings for "plateau" and
+"bootstrap" (see \link{optimize_purity}).}
+
+\item{umap_projection}{Optional projection of the training samples onto
+\code{umap_out} (the output of \link{make_and_annotate_umap} with \code{umap_out}, as
+this function would compute it). Default NULL: computed here. Lets callers
+that run the optimisation several times on one model (e.g.
+\link{DLBCLone_recommend_k}) project once.}
 }
 \value{
 List of data frames with the results of the parameter optimization
 including the best model, the associated knn parameters and the annotated
 UMAP output as a data frame. The list also includes the predictions for the
-"Other" class if it was included in the training and testing.
+"Other" class if it was included in the training and testing. With the
+evidence gate, \code{predictions} also has \code{DLBCLone_wog} (the gated call),
+\code{DLBCLone_evidence} and \code{DLBCLone_evidence_min}, and the list holds
+\code{class_evidence} and \code{evidence_min} for \link{DLBCLone_predict}.
+\code{best_params} also reports \code{k_DLBCLone_w} and \code{purity_DLBCLone_w}, the k and
+purity threshold behind \code{DLBCLone_wo} (its \code{k} and \code{threshold} columns are
+those of \code{DLBCLone_i}).
 }
 \description{
 Optimize parameters for classifying samples using UMAP and k-nearest neighbor

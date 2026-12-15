@@ -1,0 +1,13 @@
+# Python for DLBclass-tool, as run by run_dlbclass():
+#   conda env create -f envs/dlbclass.yaml
+#   then DLBCLASS_PYTHON=<env>/bin/python, or options(GAMBLR.predict.dlbclass_python = ...)
+# DLBclass-tool's own requirements.txt pins old versions (and joins two package names), so this env is used instead.
+name: dlbclass
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pandas>=2,<3
+  - numpy<2
+  - pytorch
+  - matplotlib
