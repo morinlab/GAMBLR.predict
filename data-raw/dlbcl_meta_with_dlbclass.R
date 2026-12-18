@@ -45,5 +45,40 @@ dlbcl_meta_with_dlbclass <- dlbcl_meta_with_dlbclass %>%
 
 dlbcl_meta_with_dlbclass %>%
     write_tsv(
+        "inst/extdata/dlbcl_meta_with_dlbclass.tsv"
+    )
 
+# no cnv
+dlbcl_meta_with_dlbclass.no_cnv.with_sv <- read_tsv(
+    system.file(
+        "extdata/dlbcl_meta_with_dlbclass.no_cnv.with_sv.tsv",
+        package = "GAMBLR.predict"
+    )
+)
+
+dlbcl_meta_with_dlbclass.no_cnv.with_sv <- dlbcl_meta_with_dlbclass.no_cnv.with_sv %>%
+    select(-contains("lymphgen")) %>%
+    left_join(
+        .,
+        dlbcl_meta_with_dlbclass %>%
+            select(sample_id, lymphgen, lymphgen_with_cnv)
+    ) %>%
+    select(
+        all_of(
+            colnames(dlbcl_meta_with_dlbclass.no_cnv.with_sv)
+        )
+    )
+
+dlbcl_meta_with_dlbclass.no_cnv.with_sv <- dlbcl_meta_with_dlbclass.no_cnv.with_sv %>%
+    select(-Confidence, -PredictedCluster) %>%
+    left_join(
+        .,
+        read_tsv("/projects/rmorin/projects/gambl-repos/gambl-salmon/versioned_results/DLBclass-GAMBLR/GAMBL_all_the_things.dlbclass_calls.no_cnv.with_sv.tsv") %>%
+        select(sample_id = sample, Confidence, PredictedCluster)
+    ) %>%
+    select(all_of(colnames(dlbcl_meta_with_dlbclass.no_cnv.with_sv)))
+
+dlbcl_meta_with_dlbclass %>%
+    write_tsv(
+        "inst/extdata/dlbcl_meta_with_dlbclass.no_cnv.with_sv.tsv"
     )
