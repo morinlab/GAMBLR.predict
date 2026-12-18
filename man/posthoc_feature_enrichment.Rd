@@ -39,7 +39,7 @@ vs all other classes (default : "frequency").}
 \item{base_size}{Base font size used (passed to theme_Morons)}
 
 \item{separate_plot_per_group}{If TRUE, creates separate plots for each group
-and also combines them with ggarrange (default: FALSE).}
+and also combines them into one stacked figure (default: FALSE).}
 }
 \value{
 A ggplot2 object representing the stacked bar plot.

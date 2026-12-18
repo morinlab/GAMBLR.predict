@@ -1795,7 +1795,7 @@ DLBCLone_train_test_plot = function(test_df,
 #' vs all other classes (default : "frequency").
 #' @param num_feats Number of top features to display per subtype (default: 10).
 #' @param separate_plot_per_group If TRUE, creates separate plots for each group
-#' and also combines them with ggarrange (default: FALSE).
+#' and also combines them into one stacked figure (default: FALSE).
 #' @param title Title for the plot (default: NULL).
 #' @param p_threshold Maximum P value to retain (when method is fisher)
 #' @param base_size Base font size used (passed to theme_Morons)
@@ -1803,7 +1803,7 @@ DLBCLone_train_test_plot = function(test_df,
 #'
 #' @return A ggplot2 object representing the stacked bar plot.
 #' 
-#' @import dplyr ggplot2 tidyr rlang ggpubr
+#' @import dplyr ggplot2 tidyr rlang
 #' @export
 #'
 #' @examples
@@ -2041,7 +2041,7 @@ posthoc_feature_enrichment <- function(
           plots[[i]] <- p_sub
         }
 
-        p <- ggpubr::ggarrange(plotlist = plots, ncol = 1,
+        p <- arrange_plots(plotlist = plots, ncol = 1,
                               heights = row_sizes,
                               align = "v",
                               common.legend = TRUE,
